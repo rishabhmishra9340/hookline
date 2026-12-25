@@ -5,7 +5,8 @@ services:
     name: hookline
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build
+    region: virginia # same as the Neon database
+    buildCommand: npm ci --include=dev && npm run build # NODE_ENV=production would skip the build tools
     startCommand: node server/src/main.ts
     healthCheckPath: /healthz
     envVars:
@@ -18,6 +19,8 @@ services:
       - key: BOOTSTRAP_API_KEY # the key you sign in with
         generateValue: true
       - key: LAB_ENABLED
+        value: "true"
+      - key: DEMO_ENABLED # visitors can try it without a key
         value: "true"
       - key: MAX_ATTEMPTS # short, so a demo produces dead letters
         value: "4"

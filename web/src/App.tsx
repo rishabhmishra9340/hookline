@@ -1,7 +1,7 @@
 import { Activity, FlaskConical, Inbox, LogOut, MailX, Moon, Sun, Webhook } from 'lucide-react'
-import { useState, useSyncExternalStore, type FormEvent } from 'react'
-import { NavLink, Outlet, Route, Routes } from 'react-router'
-import { api, getApiKey, queryClient, setApiKey, useStats } from './api.ts'
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { NavLink, Outlet, Route, Routes, useNavigate } from 'react-router'
+import { api, getApiKey, isDemo, queryClient, setApiKey, useStats } from './api.ts'
 import { useLiveUpdates } from './live.ts'
 import { DeadLetters } from './pages/DeadLetters.tsx'
 import { Endpoints } from './pages/Endpoints.tsx'
@@ -77,13 +77,34 @@ function Layout() {
           </button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 lg:px-10 lg:py-10"><Outlet /></main>
+      <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 lg:px-10 lg:py-10">
+        {isDemo() && <p className="mb-6 rounded-lg border border-line bg-surface px-4 py-3 text-muted">This demo is private to you and is deleted an hour after it starts. Adding your own endpoints is turned off.</p>}
+        <Outlet />
+      </main>
     </div>
   )
 }
 
 function SignIn() {
   const [error, setError] = useState<string | null>(null)
+  const [demo, setDemo] = useState<'checking' | 'off' | 'on' | 'starting'>('checking')
+  const navigate = useNavigate()
+  useEffect(() => {
+    api<{ enabled: boolean }>('/demo').then(({ enabled }) => setDemo(enabled ? 'on' : 'off'), () => setDemo('off'))
+  }, [])
+  async function startDemo() {
+    setDemo('starting')
+    setError(null)
+    try {
+      const { apiKey } = await api<{ apiKey: string }>('/demo', { method: 'POST' })
+      await navigate('/lab')
+      setApiKey(apiKey)
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Could not start the demo')
+      setDemo('on')
+    }
+  }
+  const hasDemo = demo === 'on' || demo === 'starting'
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const key = String(new FormData(event.currentTarget).get('key')).trim()
@@ -100,14 +121,20 @@ function SignIn() {
         <Logo className="size-11" />
         <h1 className="mt-5 text-2xl font-semibold tracking-tight">Hookline</h1>
         <p className="mt-1 mb-6 text-muted">Webhooks that arrive, even when the other side is down.</p>
-        <form onSubmit={submit}>
+        {hasDemo && (
+          <div className="mb-6 border-b border-line pb-6">
+            <Button variant="primary" className="w-full" disabled={demo === 'starting'} onClick={() => void startDemo()}>{demo === 'starting' ? 'Starting' : 'Try the demo'}</Button>
+            <p className="mt-2 text-muted">No account needed. You get a private copy for an hour.</p>
+          </div>
+        )}
+        {error && <p role="alert" className="mb-4 text-bad-ink">{error}</p>}
+        {demo !== 'checking' && <form onSubmit={submit}>
           <label className="block font-medium">API key
-            <input className={inputClass} name="key" type="password" required autoFocus autoComplete="off"
+            <input className={inputClass} name="key" type="password" required autoFocus={!hasDemo} autoComplete="off"
               defaultValue={import.meta.env.DEV ? 'hk_dev_local_only' : ''} />
           </label>
-          {error && <p role="alert" className="mt-2 text-bad-ink">{error}</p>}
-          <Button type="submit" variant="primary" className="mt-4 w-full">Sign in</Button>
-        </form>
+          <Button type="submit" variant={hasDemo ? 'plain' : 'primary'} className="mt-4 w-full">Sign in</Button>
+        </form>}
       </Card>
     </main>
   )

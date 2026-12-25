@@ -33,6 +33,7 @@ interface Page<T> { items: T[]; nextCursor: string | null }
 const KEY = 'hookline.apiKey'
 // Session storage: the key is gone when the tab closes.
 export const getApiKey = () => sessionStorage.getItem(KEY)
+export const isDemo = () => getApiKey()?.startsWith('hk_demo_') ?? false
 export function setApiKey(key: string | null) {
   if (key) sessionStorage.setItem(KEY, key)
   else sessionStorage.removeItem(KEY)
@@ -51,7 +52,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const response = await fetch(`/v1${path}`, {
     method: init.method ?? 'GET',
     headers: {
-      authorization: `Bearer ${init.key ?? getApiKey()}`,
+      authorization: `Bearer ${init.key ?? getApiKey() ?? ''}`,
       ...(init.body !== undefined && { 'content-type': 'application/json' }),
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),

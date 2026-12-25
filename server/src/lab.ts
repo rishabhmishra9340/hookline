@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import { spendDemoEvents } from './demo.ts'
 import { createEndpoint, listEndpoints } from './endpoints.ts'
 import { notFound } from './errors.ts'
 import { ingest } from './events.ts'
@@ -32,6 +33,20 @@ export function createLab(pool: pg.Pool, config: Config, onWork: () => void) {
   const describe = (e: { id: string; name: string }) => {
     const r = receiver(e.id)
     return { id: e.id, name: e.name, mode: r.mode, accepted: r.accepted.size, duplicates: r.duplicates }
+  }
+
+  /** Creates whichever of the three receivers are missing. */
+  async function setup(projectId: string) {
+    const existing = (await listEndpoints(pool, projectId)).filter(isLab)
+    for (const name of NAMES) {
+      if (existing.some((e) => e.name === name)) continue
+      const base = `http://127.0.0.1:${config.port}/lab/receivers/`
+      const created = await createEndpoint(pool, projectId,
+        { name, url: base, eventTypes: [], maxInFlight: 5 }, config.privateTargetAllowlist)
+      await pool.query('UPDATE endpoints SET url = $2 WHERE id = $1', [created.id, base + created.id])
+      existing.push(created)
+    }
+    return existing.map(describe)
   }
 
   /** Mounted without API-key auth: a receiver trusts the signature instead. */
@@ -64,18 +79,7 @@ export function createLab(pool: pg.Pool, config: Config, onWork: () => void) {
   async function controlRoutes(app: FastifyInstance) {
     app.get('/lab', async (request) => (await listEndpoints(pool, request.projectId)).filter(isLab).map(describe))
 
-    app.post('/lab/setup', async (request) => {
-      const existing = (await listEndpoints(pool, request.projectId)).filter(isLab)
-      for (const name of NAMES) {
-        if (existing.some((e) => e.name === name)) continue
-        const base = `http://127.0.0.1:${config.port}/lab/receivers/`
-        const created = await createEndpoint(pool, request.projectId,
-          { name, url: base, eventTypes: [], maxInFlight: 5 }, config.privateTargetAllowlist)
-        await pool.query('UPDATE endpoints SET url = $2 WHERE id = $1', [created.id, base + created.id])
-        existing.push(created)
-      }
-      return existing.map(describe)
-    })
+    app.post('/lab/setup', async (request) => setup(request.projectId))
 
     app.put('/lab/:id', async (request) => {
       const { id } = z.object({ id: z.uuid() }).parse(request.params)
@@ -89,6 +93,7 @@ export function createLab(pool: pg.Pool, config: Config, onWork: () => void) {
 
     app.post('/lab/burst', async (request, reply) => {
       const { count } = z.object({ count: z.number().int().min(1).max(500) }).parse(request.body)
+      if (request.isDemo) await spendDemoEvents(pool, request.projectId, count)
       let next = 0
       await Promise.all(Array.from({ length: 5 }, async () => {
         while (next < count) {
@@ -104,5 +109,7 @@ export function createLab(pool: pg.Pool, config: Config, onWork: () => void) {
     })
   }
 
-  return { receiverRoutes, controlRoutes }
+  const forget = (ids: string[]) => { for (const id of ids) receivers.delete(id) }
+
+  return { receiverRoutes, controlRoutes, setup, forget }
 }

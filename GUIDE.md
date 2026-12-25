@@ -141,13 +141,18 @@ git push -u origin main
 **3. Create the app.** Sign up at [render.com](https://render.com) with GitHub. Choose **New**, then **Blueprint**, and
 pick the repository. Render reads `render.yaml` and asks for `DATABASE_URL`: paste the Neon string. Then deploy.
 
-**4. Get your key.** In the Render service open **Environment** and reveal `BOOTSTRAP_API_KEY`. Open your
+**4. Try it.** Open your `https://....onrender.com` address and click **Try the demo**. This is the link to share: it needs
+no key, and each visitor gets a private copy for an hour.
+
+**5. Get your own key.** In the Render service open **Environment** and reveal `BOOTSTRAP_API_KEY`. Open your
 `https://....onrender.com` address and sign in with it.
 
 **Good to know**
 
 - The free app sleeps after 15 minutes without visitors, and the next visit takes about a minute. Open it a few
   minutes before a demo.
+- Don't use an "uptime" service to keep it awake, and close the dashboard when you finish. Both use up Neon's free
+  compute hours.
 - Every push to `main` deploys again.
 - **Do not publish the key.** Anyone who has it can add endpoints, delete data, and make your server send requests to
   other websites. To cut someone off, replace `BOOTSTRAP_API_KEY` **and** delete the old row from `api_keys` in Neon.
@@ -180,6 +185,7 @@ Read them in this order.
 | `server/src/retry.ts` | How long to wait before trying again |
 | `server/src/signature.ts` | Signing and checking messages |
 | `server/src/ssrf.ts` | Blocking private addresses |
+| `server/src/demo.ts` | Private one-hour demos and their limits |
 | `server/src/realtime.ts` | Live updates for the dashboard |
 | `web/src/pages/` | One file per page |
 

@@ -52,6 +52,7 @@ With Docker: `BOOTSTRAP_API_KEY=<long random key> docker compose up`, then http:
 | Hammering a receiver that is down | Circuit breaker with a single recovery probe | `queue.ts` |
 | Synchronised retry storms | Exponential backoff with jitter; honours `Retry-After` | `retry.ts` |
 | Customer URLs reaching internal services | Address checked at connect time (safe against DNS rebinding); no redirects | `ssrf.ts` |
+| Letting strangers try it safely | Each visitor gets a private project for an hour; writes are refused unless listed, and event limits are spent atomically | `demo.ts` |
 | Forged or replayed requests | HMAC signatures, [Standard Webhooks](https://www.standardwebhooks.com) format | `signature.ts` |
 
 ## Decisions and trade-offs
@@ -89,6 +90,6 @@ curl -X POST localhost:4000/v1/events \
 ## Not built yet
 
 - Users and roles: access is one API key per project, and there is no screen to manage keys.
-- Rate limiting on ingest, and clean-up of old events (partition `events` by month, drop old partitions).
+- Rate limiting on ingest (only demos have limits), and clean-up of old events (partition `events` by month, drop old partitions).
 - Signing secrets are stored as plain text; production should encrypt them with a KMS key. Verification already
   accepts several signatures, but there is no secret rotation endpoint.

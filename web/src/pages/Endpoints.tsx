@@ -1,10 +1,11 @@
 import { Plus, Webhook } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { api, useAction, useEndpoints, type Endpoint } from '../api.ts'
+import { api, isDemo, useAction, useEndpoints, type Endpoint } from '../api.ts'
 import { Button, Card, CopyButton, Dialog, ErrorNote, HealthBadge, inputClass, ListState, PageHeader } from '../ui.tsx'
 
 export function Endpoints() {
   const query = useEndpoints()
+  const demo = isDemo()
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<Endpoint | null>(null)
   const toggle = useAction((e: Endpoint) => api(`/endpoints/${e.id}`, { method: 'PATCH', body: { enabled: !e.enabled } }))
@@ -12,7 +13,7 @@ export function Endpoints() {
 
   return (
     <>
-      <PageHeader title="Endpoints" action={<Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>Add endpoint</Button>}>
+      <PageHeader title="Endpoints" action={!demo && <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>Add endpoint</Button>}>
         Where events are sent. Disabled endpoints are skipped for new events; what is already queued waits.
       </PageHeader>
       <ErrorNote error={toggle.error} />
@@ -29,10 +30,12 @@ export function Endpoints() {
                       <div key={label} className="flex gap-1.5"><dt>{label}</dt><dd className="font-medium text-ink tabular-nums">{value}</dd></div>)}
                   </dl>
                 </div>
-                <div className="flex gap-2">
-                  <Button disabled={toggle.isPending} onClick={() => toggle.mutate(endpoint)}>{endpoint.enabled ? 'Disable' : 'Enable'}</Button>
-                  <Button variant="danger" onClick={() => setDeleting(endpoint)}>Delete</Button>
-                </div>
+                {!demo && (
+                  <div className="flex gap-2">
+                    <Button disabled={toggle.isPending} onClick={() => toggle.mutate(endpoint)}>{endpoint.enabled ? 'Disable' : 'Enable'}</Button>
+                    <Button variant="danger" onClick={() => setDeleting(endpoint)}>Delete</Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -86,6 +86,21 @@ test('endpoints: refuses internal URLs, then creates, disables and deletes', asy
   await expect(row).toHaveCount(0)
 })
 
+test('a visitor can try the demo without a key, but not add endpoints', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try the demo' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Chaos Lab' })).toBeVisible()
+  await page.getByRole('button', { name: 'Send 50 events' }).click()
+  await expect(receiver(page, 'Billing service')).toContainText('accepted50', { timeout: 10_000 })
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/demo.png` })
+  await page.getByRole('link', { name: 'Endpoints' }).click()
+  await expect(page.getByRole('listitem', { name: 'Billing service' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Add endpoint|Disable|Delete/ })).toHaveCount(0)
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map((v) => v.id)).toEqual([])
+  expect(problems).toEqual([])
+})
+
 test('the theme choice survives a reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await signIn(page)
@@ -107,6 +122,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${device}-${colorScheme}.png`, fullPage: true })
       }
       await page.goto('/')
+      await expect(page.getByRole('button', { name: 'Try the demo' })).toBeVisible()
       await check('sign-in')
       await signIn(page)
       for (const [link, heading] of [['Overview', 'Overview'], ['Events', 'Events'], ['Endpoints', 'Endpoints'], ['Dead letters', 'Dead letters'], ['Chaos Lab', 'Chaos Lab']] as const) {

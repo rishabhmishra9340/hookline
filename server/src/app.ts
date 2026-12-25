@@ -5,6 +5,7 @@ import Fastify, { type FastifyError } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import { assertDemoMay, createDemo, sweepDemos } from './demo.ts'
 import { listDeliveries, replay } from './deliveries.ts'
 import { createEndpoint, deleteEndpoint, listEndpoints, updateEndpoint } from './endpoints.ts'
 import { HttpError, notFound } from './errors.ts'
@@ -15,7 +16,7 @@ import type { Realtime } from './realtime.ts'
 import { getStats } from './stats.ts'
 
 declare module 'fastify' {
-  interface FastifyRequest { projectId: string }
+  interface FastifyRequest { projectId: string; isDemo: boolean }
 }
 
 const EventType = z.string().min(1).max(100).regex(/^[\w-]+(\.[\w-]+)*$/, 'Use a dotted name such as order.created')
@@ -55,12 +56,40 @@ export function createApp({ pool, config, realtime, onWork, logger = false }: Ap
   const lab = config.lab ? createLab(pool, config, onWork) : null
   if (lab) app.register(lab.receiverRoutes)
 
+  // Always answers, so the sign-in page can ask without causing an error.
+  app.get('/v1/demo', async () => ({ enabled: config.demo }))
+  if (lab && config.demo) {
+    app.post('/v1/demo', async (_request, reply) => {
+      const { id, apiKey, expiresAt } = await createDemo(pool)
+      await lab.setup(id)
+      return reply.code(201).send({ apiKey, expiresAt })
+    })
+    const sweep = async () => {
+      try {
+        const swept = await sweepDemos(pool)
+        lab.forget(swept.endpointIds)
+        for (const id of swept.projectIds) realtime.disconnect(id)
+      } catch (error) {
+        app.log.error(error) // tried again in a minute
+      }
+    }
+    let timer: NodeJS.Timeout | undefined
+    app.addHook('onReady', async () => {
+      await sweep() // demos that expired while the server was asleep
+      timer = setInterval(() => void sweep(), 60_000)
+    })
+    app.addHook('onClose', async () => clearInterval(timer))
+  }
+
   app.register(async (api) => {
     api.decorateRequest('projectId', '')
+    api.decorateRequest('isDemo', false)
     api.addHook('onRequest', async (request) => {
-      const projectId = await authenticate(pool, request.headers.authorization)
-      if (!projectId) throw new HttpError(401, 'unauthorized', 'Missing or invalid API key')
-      request.projectId = projectId
+      const project = await authenticate(pool, request.headers.authorization)
+      if (!project) throw new HttpError(401, 'unauthorized', 'Missing or invalid API key')
+      if (project.demo) assertDemoMay(request.method, request.routeOptions.url)
+      request.projectId = project.id
+      request.isDemo = project.demo
     })
 
     api.post('/events', async (request, reply) => {

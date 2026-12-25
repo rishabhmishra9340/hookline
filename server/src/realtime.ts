@@ -82,6 +82,10 @@ export class Realtime {
     })
   }
 
+  disconnect(projectId: string) {
+    for (const client of this.#clients.get(projectId) ?? []) client.end()
+  }
+
   disconnectAll() {
     for (const set of this.#clients.values()) for (const client of set) client.end()
   }

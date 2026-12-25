@@ -12,7 +12,7 @@ export default defineConfig({
     gracefulShutdown: { signal: 'SIGTERM', timeout: 8_000 },
     env: {
       PORT: '4100', DEV_DATABASE_PORT: '54331', DEV_DATABASE_DIR: 'e2e',
-      MAX_ATTEMPTS: '2', RETRY_BASE_MS: '50', BREAKER_COOLDOWN_MS: '2000',
+      DEMO_ENABLED: 'true', MAX_ATTEMPTS: '2', RETRY_BASE_MS: '50', BREAKER_COOLDOWN_MS: '2000',
     },
   },
 })

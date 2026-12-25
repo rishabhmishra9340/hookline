@@ -15,6 +15,8 @@ const Env = z.object({
   PRIVATE_TARGET_ALLOWLIST: z.string().default(''),
   /** Demo receivers and load generator. */
   LAB_ENABLED: z.stringbool().optional(),
+  /** Lets visitors start a private, temporary demo without a key. */
+  DEMO_ENABLED: z.stringbool().default(false),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).default(50),
   MAX_ATTEMPTS: z.coerce.number().int().min(1).optional(),
   RETRY_BASE_MS: z.coerce.number().int().min(1).default(1_000),
@@ -31,6 +33,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env) {
   if (production && !env.BOOTSTRAP_API_KEY) throw new Error('BOOTSTRAP_API_KEY is required in production')
 
   const lab = env.LAB_ENABLED ?? !production
+  if (env.DEMO_ENABLED && !lab) throw new Error('DEMO_ENABLED needs LAB_ENABLED')
   const allow = env.PRIVATE_TARGET_ALLOWLIST.split(',').map((s) => s.trim()).filter(Boolean)
   // The lab receivers live on this same server, so they need one precise exemption.
   if (lab) allow.push(`127.0.0.1:${env.PORT}`)
@@ -43,6 +46,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env) {
     devDatabase: { port: env.DEV_DATABASE_PORT, dir: env.DEV_DATABASE_DIR },
     apiKey: env.BOOTSTRAP_API_KEY ?? DEV_API_KEY,
     lab,
+    demo: env.DEMO_ENABLED,
     privateTargetAllowlist: new Set(allow),
     maxAttempts: env.MAX_ATTEMPTS ?? (production ? 8 : 4), // short in development so dead letters are easy to see
     worker: {
