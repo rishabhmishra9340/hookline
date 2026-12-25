@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/jetbrains-mono';
+
+:root {
+  color-scheme: light dark;
+  --c-page: light-dark(#f3f6f9, #0b1117);
+  --c-surface: light-dark(#ffffff, #121a22);
+  --c-line: light-dark(#dfe6ec, #23303c);
+  --c-ink: light-dark(#0f1f2e, #e6edf3);
+  --c-muted: light-dark(#526372, #93a3b2);
+  --c-accent: light-dark(#1b66bb, #62a9f3);
+  --c-ok: light-dark(#257de0, #338ced);
+  --c-bad: #dc3c3d;
+  --c-bad-ink: light-dark(#b42526, #f59a9a);
+  --c-good-ink: light-dark(#0a6b1d, #56cf6a);
+  --c-warn-ink: light-dark(#7d5200, #f7bd42);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-ok: var(--c-ok);
+  --color-bad: var(--c-bad);
+  --color-bad-ink: var(--c-bad-ink);
+  --color-good-ink: var(--c-good-ink);
+  --color-warn-ink: var(--c-warn-ink);
+  /* The rail and primary buttons look the same in both themes. */
+  --color-rail: #0d1b2a;
+  --color-rail-ink: #a9bccd;
+  --color-brand: #1f6fc9;
+}
+
+@layer base {
+  body { @apply bg-page text-ink text-sm antialiased; }
+  button:not(:disabled) { @apply cursor-pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+}
+
+/* Lab map: dashes travel along a line only while that receiver has work. */
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.flow { stroke-dasharray: 6 8; animation: flow 0.7s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
